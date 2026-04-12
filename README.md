@@ -12,7 +12,45 @@ When Claude Code runs in a sandboxed environment (e.g. Claude Cowork), it cannot
 
 ## Installation
 
-### Quick start with Claude Code
+This server runs on the **host machine**. Pick the instructions that match how you use Claude.
+
+### For Claude Cowork
+
+Claude Cowork reads MCP servers from the **Claude Desktop** config and passes them through into its sandboxed VM. Edit (or create) Claude Desktop's config file:
+
+- **Windows (Microsoft Store install):** `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json`
+- **Windows (standard install):** `%APPDATA%\Claude\claude_desktop_config.json`
+- **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+Add the server:
+
+```json
+{
+  "mcpServers": {
+    "cowork-terminal": {
+      "command": "npx",
+      "args": ["-y", "cowork-terminal-mcp"]
+    }
+  }
+}
+```
+
+On Windows, wrap the command in `cmd /c` so `npx` resolves correctly:
+
+```json
+{
+  "mcpServers": {
+    "cowork-terminal": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "cowork-terminal-mcp"]
+    }
+  }
+}
+```
+
+Restart Claude Desktop, then open a Cowork session — the `execute_command` tool will be available.
+
+### For Claude Code (CLI)
 
 ```bash
 claude mcp add cowork-terminal -- npx -y cowork-terminal-mcp
@@ -35,21 +73,6 @@ npx cowork-terminal-mcp
 ```bash
 npm install -g cowork-terminal-mcp
 cowork-terminal-mcp
-```
-
-### Manual configuration
-
-Add to your Claude Code MCP settings (`~/.claude.json`):
-
-```json
-{
-  "mcpServers": {
-    "cowork-terminal": {
-      "command": "npx",
-      "args": ["-y", "cowork-terminal-mcp"]
-    }
-  }
-}
 ```
 
 ## Available tools
