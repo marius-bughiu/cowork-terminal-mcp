@@ -11,20 +11,14 @@ export function registerExecuteCommand(server: McpServer): void {
     "Execute a shell command on the host terminal. Returns stdout, stderr, and exit code.",
     {
       command: z.string().describe("The command to execute"),
-      cwd: z
-        .string()
-        .optional()
-        .describe("Working directory (defaults to user home directory)"),
+      cwd: z.string().optional().describe("Working directory (defaults to user home directory)"),
       timeout: z
         .number()
         .positive()
         .optional()
         .default(30000)
         .describe("Timeout in milliseconds (default: 30000)"),
-      env: z
-        .record(z.string())
-        .optional()
-        .describe("Additional environment variables to set"),
+      env: z.record(z.string()).optional().describe("Additional environment variables to set"),
       shell: z
         .boolean()
         .optional()
