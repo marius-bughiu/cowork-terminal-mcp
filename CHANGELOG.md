@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-04-12
+
+### Fixed
+
+- **Windows: use Git Bash, never WSL.** Previously `spawn("bash")` resolved via Windows PATH, which usually finds `C:\Windows\System32\bash.exe` (WSL) before Git Bash. WSL bash runs in a Linux VM and cannot see Windows PATH or execute Windows `.exe` files — so commands like `dotnet --version` failed with "not found" even though the tool was installed. The server now resolves the Git Bash binary explicitly (common install paths under `Program Files`, `Program Files (x86)`, or `%LOCALAPPDATA%\Programs\Git`) and spawns it by absolute path. If Git Bash is not installed, the server fails fast at startup with a clear error pointing to https://git-scm.com/download/win.
+
 ## [0.4.0] - 2026-04-12
 
 ### Removed

@@ -1,6 +1,6 @@
 {
   "name": "cowork-terminal-mcp",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "MCP server that gives Claude Cowork access to the host terminal",
   "type": "module",
   "main": "dist/index.js",

@@ -1,9 +1,45 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import os from "node:os";
+import path from "node:path";
 
 const MAX_OUTPUT_SIZE = 1024 * 1024; // 1MB per stream
+
+function resolveBashPath(): string {
+  if (process.platform !== "win32") {
+    return "bash";
+  }
+
+  // On Windows, spawn("bash") resolves via PATH lookup and System32 usually
+  // wins — that's the WSL launcher, not Git Bash. WSL bash can't run Windows
+  // .exe files or see Windows PATH, so we pin to Git Bash explicitly.
+  const programFiles = process.env.ProgramFiles || "C:\\Program Files";
+  const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const localAppData = process.env.LOCALAPPDATA || "";
+
+  const candidates = [
+    path.join(programFiles, "Git", "bin", "bash.exe"),
+    path.join(programFiles, "Git", "usr", "bin", "bash.exe"),
+    path.join(programFilesX86, "Git", "bin", "bash.exe"),
+    path.join(programFilesX86, "Git", "usr", "bin", "bash.exe"),
+    localAppData && path.join(localAppData, "Programs", "Git", "bin", "bash.exe"),
+    localAppData && path.join(localAppData, "Programs", "Git", "usr", "bin", "bash.exe"),
+  ].filter((p): p is string => Boolean(p));
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error(
+    `Git Bash not found. cowork-terminal-mcp requires Git for Windows (https://git-scm.com/download/win). Searched:\n  ${candidates.join("\n  ")}`,
+  );
+}
+
+const BASH_PATH = resolveBashPath();
 
 const TOOL_DESCRIPTION = `Execute a bash command on the host terminal. Returns stdout, stderr, and exit code.
 
@@ -90,10 +126,9 @@ function executeCommand(command: string, options: ExecOptions): Promise<ExecResu
   return new Promise((resolve, reject) => {
     const abortController = new AbortController();
 
-    const child = spawn(command, {
+    const child = spawn(BASH_PATH, ["-c", command], {
       cwd: options.cwd,
       env: options.env as Record<string, string>,
-      shell: "bash",
       signal: abortController.signal,
       stdio: ["ignore", "pipe", "pipe"],
     });

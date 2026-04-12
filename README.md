@@ -79,7 +79,9 @@ cowork-terminal-mcp
 
 ## Requirements
 
-- **bash** — commands always run in bash. On Windows this means Git Bash (installed with [Git for Windows](https://git-scm.com/download/win), which puts `bash.exe` on PATH). If bash is missing, `execute_command` will fail with a clear spawn error.
+- **bash** — commands always run in bash.
+  - On **Windows**: [Git for Windows](https://git-scm.com/download/win) must be installed. The server resolves the Git Bash binary by absolute path (searching `Program Files\Git\bin`, `Program Files\Git\usr\bin`, and the `%LOCALAPPDATA%\Programs\Git` variants) and **never** falls back to `System32\bash.exe` (which is the WSL launcher — WSL can't see Windows PATH or run `.exe` files). If Git Bash is not found, the server fails to start with a clear error.
+  - On **macOS/Linux**: uses whatever `bash` is on `PATH`.
 
 ## Available tools
 
