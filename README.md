@@ -77,38 +77,40 @@ npm install -g cowork-terminal-mcp
 cowork-terminal-mcp
 ```
 
+## Requirements
+
+- **bash** — commands run in bash on all platforms. On Windows, Git Bash (installed with Git for Windows) is typically already on PATH. If not, install Git for Windows or set the `shell` parameter to a different shell.
+
 ## Available tools
 
 | Tool | Description |
 |------|-------------|
-| `execute_command` | Run a shell command on the host terminal |
+| `execute_command` | Run a bash command on the host terminal |
 
 ### `execute_command`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `command` | `string` | *(required)* | The command to execute |
+| `command` | `string` | *(required)* | The bash command to execute |
 | `cwd` | `string` | Home directory | Working directory (prefer this over `cd <path> &&`) |
-| `stdin` | `string` | — | Content to pipe to the command's stdin |
 | `timeout` | `number` | `30000` | Timeout in milliseconds |
 | `env` | `Record<string, string>` | — | Additional environment variables |
-| `shell` | `boolean` | `true` | Run command in a shell |
+| `shell` | `string` | `"bash"` | Shell to run the command in |
 
 Returns JSON with `stdout`, `stderr`, `exitCode`, and `timedOut` fields. Output is capped at 1MB per stream.
 
 #### Multi-line content
 
-Shells do **not** interpret `\n` escape sequences inside double-quoted strings — so embedding `"body\n\nmore"` in a command leaves the `\n` literal. Use `stdin` instead with a tool that reads stdin:
+Use a bash heredoc. The `\n` characters in the JSON `command` string are decoded to real newlines by the JSON parser before bash sees them — so heredocs work as expected:
 
 ```json
 {
-  "command": "gh pr create --title \"My PR\" --body-file -",
-  "cwd": "/path/to/repo",
-  "stdin": "## Summary\n\n- First item\n- Second item"
+  "command": "gh pr create --title \"My PR\" --body \"$(cat <<'EOF'\n## Summary\n\n- First item\n- Second item\nEOF\n)\"",
+  "cwd": "/path/to/repo"
 }
 ```
 
-Same pattern works for `git commit -F -`, `cat > file.txt`, etc.
+Do NOT embed `\n` inside double-quoted bash strings hoping the shell will interpret them — it won't. Use heredocs for any multi-line argument.
 
 ## Security
 

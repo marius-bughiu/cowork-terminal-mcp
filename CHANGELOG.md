@@ -5,15 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0] - Unreleased
-
-### Added
-
-- `stdin` parameter on `execute_command` — pipe multi-line content (PR bodies, commit messages, file contents) to commands that read stdin (e.g. `gh pr create --body-file -`). Avoids shell-escaping issues where `\n` sequences stay literal.
+## [0.3.0] - Unreleased
 
 ### Changed
 
-- Tool description now directs the model to use `cwd` instead of `cd <path> &&` and to use `stdin` for multi-line arguments.
+- **Default shell is now `bash` on all platforms** (was: platform default — `cmd.exe` on Windows, `/bin/sh` on Unix). Claude is specifically trained for bash, and bash is available on modern Windows machines via Git Bash. Change with the `shell` parameter if bash is unavailable.
+- Tool description rewritten to guide the model toward heredocs for multi-line content (the pattern Claude Code's Bash tool uses).
+- `shell` parameter type changed from `boolean` to `string` (shell name or path).
+
+### Removed
+
+- `stdin` parameter on `execute_command`. With bash available everywhere, heredocs cover the multi-line case more naturally and match how Claude is trained.
+
+## [0.2.0] - 2026-04-12
+
+### Added
+
+- `stdin` parameter on `execute_command` — pipe multi-line content (PR bodies, commit messages, file contents) to commands that read stdin (e.g. `gh pr create --body-file -`).
+
+### Changed
+
+- Tool description directs the model to use `cwd` instead of `cd <path> &&`.
 
 ## [0.1.0] - 2026-04-12
 

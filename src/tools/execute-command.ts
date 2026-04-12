@@ -5,11 +5,22 @@ import os from "node:os";
 
 const MAX_OUTPUT_SIZE = 1024 * 1024; // 1MB per stream
 
-const TOOL_DESCRIPTION = `Execute a shell command on the host terminal. Returns stdout, stderr, and exit code.
+const TOOL_DESCRIPTION = `Execute a bash command on the host terminal. Returns stdout, stderr, and exit code.
 
-IMPORTANT:
+The command runs in bash on all platforms (bash must be available — on Windows, Git Bash is typically present). Use standard bash idioms:
+
 - Prefer the \`cwd\` parameter over \`cd <path> &&\` — pass the working directory explicitly.
-- For multi-line arguments (PR bodies, commit messages, file contents), pipe content via \`stdin\` and use the target tool's stdin mode (\`gh pr create --body-file -\`, \`git commit -F -\`, \`cat > file.txt\`). Shells do NOT interpret \`\\n\` inside double-quoted strings, so embedding escape sequences in the command will result in literal \`\\n\` text reaching the tool.`;
+- For multi-line arguments (PR bodies, commit messages, file contents), use a heredoc:
+
+    gh pr create --title "My PR" --body "$(cat <<'EOF'
+    ## Summary
+
+    - First item
+    - Second item
+    EOF
+    )"
+
+  Pass real newlines in the JSON \`command\` string (i.e. the \`\\n\` escape, which JSON decodes to a real newline). Do NOT rely on the shell to interpret \`\\n\` inside double-quoted strings — it won't.`;
 
 export function registerExecuteCommand(server: McpServer): void {
   server.tool(
@@ -18,20 +29,12 @@ export function registerExecuteCommand(server: McpServer): void {
     {
       command: z
         .string()
-        .describe(
-          "The command to execute. Keep it to a single command; use `cwd` for directory and `stdin` for multi-line input.",
-        ),
+        .describe("The bash command to execute. Use heredocs for multi-line content."),
       cwd: z
         .string()
         .optional()
         .describe(
           "Working directory (defaults to user home directory). Prefer this over `cd <path> &&` in the command.",
-        ),
-      stdin: z
-        .string()
-        .optional()
-        .describe(
-          "Content to pipe to the command's stdin. Use for multi-line content like PR bodies or commit messages (pair with `--body-file -`, `-F -`, etc.).",
         ),
       timeout: z
         .number()
@@ -41,18 +44,19 @@ export function registerExecuteCommand(server: McpServer): void {
         .describe("Timeout in milliseconds (default: 30000)"),
       env: z.record(z.string()).optional().describe("Additional environment variables to set"),
       shell: z
-        .boolean()
+        .string()
         .optional()
-        .default(true)
-        .describe("Run command in a shell (default: true)"),
+        .default("bash")
+        .describe(
+          "Shell to run the command in (default: bash). Change only if bash is unavailable.",
+        ),
     },
-    async ({ command, cwd, stdin, timeout, env, shell }) => {
+    async ({ command, cwd, timeout, env, shell }) => {
       const workingDir = cwd || os.homedir();
 
       try {
         const result = await executeCommand(command, {
           cwd: workingDir,
-          stdin,
           timeout,
           env: env ? { ...process.env, ...env } : process.env,
           shell,
@@ -79,10 +83,9 @@ export function registerExecuteCommand(server: McpServer): void {
 
 interface ExecOptions {
   cwd: string;
-  stdin: string | undefined;
   timeout: number;
   env: NodeJS.ProcessEnv;
-  shell: boolean;
+  shell: string;
 }
 
 interface ExecResult {
@@ -95,24 +98,14 @@ interface ExecResult {
 function executeCommand(command: string, options: ExecOptions): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
     const abortController = new AbortController();
-    const hasStdin = options.stdin !== undefined;
 
-    const stdinMode: "pipe" | "ignore" = hasStdin ? "pipe" : "ignore";
     const child = spawn(command, {
       cwd: options.cwd,
       env: options.env as Record<string, string>,
       shell: options.shell,
       signal: abortController.signal,
-      stdio: [stdinMode, "pipe", "pipe"] as const,
+      stdio: ["ignore", "pipe", "pipe"],
     });
-
-    if (hasStdin && child.stdin) {
-      child.stdin.on("error", () => {
-        // Child may close stdin before we finish writing; swallow EPIPE
-      });
-      child.stdin.write(options.stdin!);
-      child.stdin.end();
-    }
 
     let stdout = "";
     let stderr = "";
