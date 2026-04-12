@@ -34,4 +34,4 @@ Open an issue at https://github.com/marius-bughiu/cowork-terminal-mcp/issues wit
 
 - Steps to reproduce
 - Expected vs actual behavior
-- Your OS, Node.js version, and Claude Code version
+- Your OS, Node.js version, and Claude Cowork / Claude Code version

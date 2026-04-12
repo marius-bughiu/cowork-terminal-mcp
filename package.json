@@ -1,7 +1,7 @@
 {
   "name": "cowork-terminal-mcp",
   "version": "0.2.0",
-  "description": "MCP server that gives sandboxed Claude Code access to the host terminal",
+  "description": "MCP server that gives Claude Cowork access to the host terminal",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

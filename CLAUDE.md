@@ -1,6 +1,6 @@
 # cowork-terminal-mcp
 
-MCP server that gives sandboxed Claude Code access to the host terminal.
+MCP server that gives Claude Cowork (and Claude Code CLI) access to the host terminal.
 
 ## Architecture
 

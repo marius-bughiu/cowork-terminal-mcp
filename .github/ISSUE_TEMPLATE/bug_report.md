@@ -26,4 +26,5 @@ What actually happened.
 - OS:
 - Node.js version:
 - cowork-terminal-mcp version:
-- Claude Code version:
+- Claude client (Cowork / Claude Code / other):
+- Client version:

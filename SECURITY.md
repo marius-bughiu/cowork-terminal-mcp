@@ -2,7 +2,7 @@
 
 ## Security model
 
-This MCP server **intentionally provides unrestricted shell access** to the host machine. That is its entire purpose — bridging a sandboxed Claude Code instance to the host terminal.
+This MCP server **intentionally provides unrestricted shell access** to the host machine. That is its entire purpose — bridging Claude Cowork's sandboxed VM (or a Claude Code CLI session) to the host terminal.
 
 This means:
 
@@ -33,4 +33,4 @@ Out of scope:
 
 - Run this server only on trusted machines
 - Do not expose it over a network — use stdio transport only
-- Review commands before approving execution in Claude Code
+- Review commands before approving execution

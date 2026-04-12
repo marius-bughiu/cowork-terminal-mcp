@@ -4,11 +4,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 
-MCP server that gives sandboxed Claude Code access to the host terminal.
+MCP server that gives Claude Cowork access to the host terminal.
 
 ## What is this?
 
-When Claude Code runs in a sandboxed environment (e.g. Claude Cowork), it cannot directly execute commands on the host machine. This MCP server runs on the **host** and exposes a single `execute_command` tool over stdio, bridging that gap.
+[Claude Cowork](https://www.anthropic.com/claude-cowork) runs inside a sandboxed Linux VM on your machine, so it cannot directly execute commands on the host. This MCP server runs on the **host** and exposes a single `execute_command` tool over stdio, bridging that gap.
+
+(It also works with Claude Code CLI if you want the same host-terminal escape hatch there.)
 
 ## Installation
 
@@ -115,7 +117,7 @@ This server **intentionally provides unrestricted shell access** to the host mac
 - Run only on machines you trust
 - Do not expose over a network
 - The stdio transport ensures only a local process can connect
-- Review commands before approving execution in Claude Code
+- Review commands before approving execution
 
 ## Development
 
