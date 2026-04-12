@@ -5,13 +5,34 @@ import os from "node:os";
 
 const MAX_OUTPUT_SIZE = 1024 * 1024; // 1MB per stream
 
+const TOOL_DESCRIPTION = `Execute a shell command on the host terminal. Returns stdout, stderr, and exit code.
+
+IMPORTANT:
+- Prefer the \`cwd\` parameter over \`cd <path> &&\` — pass the working directory explicitly.
+- For multi-line arguments (PR bodies, commit messages, file contents), pipe content via \`stdin\` and use the target tool's stdin mode (\`gh pr create --body-file -\`, \`git commit -F -\`, \`cat > file.txt\`). Shells do NOT interpret \`\\n\` inside double-quoted strings, so embedding escape sequences in the command will result in literal \`\\n\` text reaching the tool.`;
+
 export function registerExecuteCommand(server: McpServer): void {
   server.tool(
     "execute_command",
-    "Execute a shell command on the host terminal. Returns stdout, stderr, and exit code.",
+    TOOL_DESCRIPTION,
     {
-      command: z.string().describe("The command to execute"),
-      cwd: z.string().optional().describe("Working directory (defaults to user home directory)"),
+      command: z
+        .string()
+        .describe(
+          "The command to execute. Keep it to a single command; use `cwd` for directory and `stdin` for multi-line input.",
+        ),
+      cwd: z
+        .string()
+        .optional()
+        .describe(
+          "Working directory (defaults to user home directory). Prefer this over `cd <path> &&` in the command.",
+        ),
+      stdin: z
+        .string()
+        .optional()
+        .describe(
+          "Content to pipe to the command's stdin. Use for multi-line content like PR bodies or commit messages (pair with `--body-file -`, `-F -`, etc.).",
+        ),
       timeout: z
         .number()
         .positive()
@@ -25,12 +46,13 @@ export function registerExecuteCommand(server: McpServer): void {
         .default(true)
         .describe("Run command in a shell (default: true)"),
     },
-    async ({ command, cwd, timeout, env, shell }) => {
+    async ({ command, cwd, stdin, timeout, env, shell }) => {
       const workingDir = cwd || os.homedir();
 
       try {
         const result = await executeCommand(command, {
           cwd: workingDir,
+          stdin,
           timeout,
           env: env ? { ...process.env, ...env } : process.env,
           shell,
@@ -57,6 +79,7 @@ export function registerExecuteCommand(server: McpServer): void {
 
 interface ExecOptions {
   cwd: string;
+  stdin: string | undefined;
   timeout: number;
   env: NodeJS.ProcessEnv;
   shell: boolean;
@@ -72,21 +95,31 @@ interface ExecResult {
 function executeCommand(command: string, options: ExecOptions): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
     const abortController = new AbortController();
+    const hasStdin = options.stdin !== undefined;
 
+    const stdinMode: "pipe" | "ignore" = hasStdin ? "pipe" : "ignore";
     const child = spawn(command, {
       cwd: options.cwd,
       env: options.env as Record<string, string>,
       shell: options.shell,
       signal: abortController.signal,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [stdinMode, "pipe", "pipe"] as const,
     });
+
+    if (hasStdin && child.stdin) {
+      child.stdin.on("error", () => {
+        // Child may close stdin before we finish writing; swallow EPIPE
+      });
+      child.stdin.write(options.stdin!);
+      child.stdin.end();
+    }
 
     let stdout = "";
     let stderr = "";
     let stdoutTruncated = false;
     let stderrTruncated = false;
 
-    child.stdout.on("data", (data: Buffer) => {
+    child.stdout!.on("data", (data: Buffer) => {
       if (stdout.length < MAX_OUTPUT_SIZE) {
         stdout += data.toString();
         if (stdout.length > MAX_OUTPUT_SIZE) {
@@ -96,7 +129,7 @@ function executeCommand(command: string, options: ExecOptions): Promise<ExecResu
       }
     });
 
-    child.stderr.on("data", (data: Buffer) => {
+    child.stderr!.on("data", (data: Buffer) => {
       if (stderr.length < MAX_OUTPUT_SIZE) {
         stderr += data.toString();
         if (stderr.length > MAX_OUTPUT_SIZE) {

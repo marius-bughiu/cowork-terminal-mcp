@@ -86,12 +86,27 @@ cowork-terminal-mcp
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `command` | `string` | *(required)* | The command to execute |
-| `cwd` | `string` | Home directory | Working directory |
+| `cwd` | `string` | Home directory | Working directory (prefer this over `cd <path> &&`) |
+| `stdin` | `string` | — | Content to pipe to the command's stdin |
 | `timeout` | `number` | `30000` | Timeout in milliseconds |
 | `env` | `Record<string, string>` | — | Additional environment variables |
 | `shell` | `boolean` | `true` | Run command in a shell |
 
 Returns JSON with `stdout`, `stderr`, `exitCode`, and `timedOut` fields. Output is capped at 1MB per stream.
+
+#### Multi-line content
+
+Shells do **not** interpret `\n` escape sequences inside double-quoted strings — so embedding `"body\n\nmore"` in a command leaves the `\n` literal. Use `stdin` instead with a tool that reads stdin:
+
+```json
+{
+  "command": "gh pr create --title \"My PR\" --body-file -",
+  "cwd": "/path/to/repo",
+  "stdin": "## Summary\n\n- First item\n- Second item"
+}
+```
+
+Same pattern works for `git commit -F -`, `cat > file.txt`, etc.
 
 ## Security
 
