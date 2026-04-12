@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+*.tgz
+coverage/
+.nyc_output/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
