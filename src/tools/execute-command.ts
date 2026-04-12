@@ -7,7 +7,7 @@ const MAX_OUTPUT_SIZE = 1024 * 1024; // 1MB per stream
 
 const TOOL_DESCRIPTION = `Execute a bash command on the host terminal. Returns stdout, stderr, and exit code.
 
-The command runs in bash on all platforms (bash must be available — on Windows, Git Bash is typically present). Use standard bash idioms:
+Commands always run in bash — on Windows this is Git Bash. Use standard bash idioms:
 
 - Prefer the \`cwd\` parameter over \`cd <path> &&\` — pass the working directory explicitly.
 - For multi-line arguments (PR bodies, commit messages, file contents), use a heredoc:
@@ -43,15 +43,8 @@ export function registerExecuteCommand(server: McpServer): void {
         .default(30000)
         .describe("Timeout in milliseconds (default: 30000)"),
       env: z.record(z.string()).optional().describe("Additional environment variables to set"),
-      shell: z
-        .string()
-        .optional()
-        .default("bash")
-        .describe(
-          "Shell to run the command in (default: bash). Change only if bash is unavailable.",
-        ),
     },
-    async ({ command, cwd, timeout, env, shell }) => {
+    async ({ command, cwd, timeout, env }) => {
       const workingDir = cwd || os.homedir();
 
       try {
@@ -59,7 +52,6 @@ export function registerExecuteCommand(server: McpServer): void {
           cwd: workingDir,
           timeout,
           env: env ? { ...process.env, ...env } : process.env,
-          shell,
         });
 
         return {
@@ -85,7 +77,6 @@ interface ExecOptions {
   cwd: string;
   timeout: number;
   env: NodeJS.ProcessEnv;
-  shell: string;
 }
 
 interface ExecResult {
@@ -102,7 +93,7 @@ function executeCommand(command: string, options: ExecOptions): Promise<ExecResu
     const child = spawn(command, {
       cwd: options.cwd,
       env: options.env as Record<string, string>,
-      shell: options.shell,
+      shell: "bash",
       signal: abortController.signal,
       stdio: ["ignore", "pipe", "pipe"],
     });

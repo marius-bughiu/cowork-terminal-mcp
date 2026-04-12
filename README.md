@@ -79,7 +79,7 @@ cowork-terminal-mcp
 
 ## Requirements
 
-- **bash** — commands run in bash on all platforms. On Windows, Git Bash (installed with Git for Windows) is typically already on PATH. If not, install Git for Windows or set the `shell` parameter to a different shell.
+- **bash** — commands always run in bash. On Windows this means Git Bash (installed with [Git for Windows](https://git-scm.com/download/win), which puts `bash.exe` on PATH). If bash is missing, `execute_command` will fail with a clear spawn error.
 
 ## Available tools
 
@@ -95,7 +95,6 @@ cowork-terminal-mcp
 | `cwd` | `string` | Home directory | Working directory (prefer this over `cd <path> &&`) |
 | `timeout` | `number` | `30000` | Timeout in milliseconds |
 | `env` | `Record<string, string>` | — | Additional environment variables |
-| `shell` | `string` | `"bash"` | Shell to run the command in |
 
 Returns JSON with `stdout`, `stderr`, `exitCode`, and `timedOut` fields. Output is capped at 1MB per stream.
 

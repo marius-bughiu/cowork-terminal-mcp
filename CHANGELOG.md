@@ -5,7 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.0] - Unreleased
+## [0.4.0] - Unreleased
+
+### Removed
+
+- **`shell` parameter on `execute_command`** (breaking). The tool now always runs in bash. Exposing shell let the model pick `cmd` on Windows, which silently broke multi-line arguments — cmd terminates double-quoted strings at newlines, so heredoc bodies collapsed to their first line when the agent overrode the default. Callers that passed `shell: "..."` must drop the field.
+
+## [0.3.0] - 2026-04-12
 
 ### Changed
 
