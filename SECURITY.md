@@ -6,8 +6,8 @@ This MCP server **intentionally provides unrestricted shell access** to the host
 
 This means:
 
-- Any command the connected client requests will be executed
-- File system access is unrestricted
+- The [local off switch](README.md#local-off-switch) blocks new calls on builds that support it. Running commands continue.
+- When enabled, the server runs commands with the host account's permissions. The client controls approval prompts.
 - The server should only be run locally, never exposed over a network
 
 ## Reporting vulnerabilities

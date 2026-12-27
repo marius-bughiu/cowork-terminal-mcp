@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Create `.cowork-terminal-mcp.disabled` in the server user's home directory to block new `execute_command` calls without restarting. Calls also fail if the marker cannot be checked.
+- Added a [safe first run](README.md#safe-first-run) covering client prompts, a fixed demo, the local off switch and how to verify removal.
 
 ## [0.4.1] - 2026-04-12
 
