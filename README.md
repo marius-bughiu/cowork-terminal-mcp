@@ -223,6 +223,18 @@ Stop any copies you started manually. If you installed globally, run `npm uninst
 
 Once verified, discard only the disposable checkout you created for this exercise. Leave the marker to block future compatible installs or remove only the marker you created.
 
+## Optional local audit log
+
+**Off by default.** On macOS or Linux, use a build with this [unreleased feature](CHANGELOG.md). Set `COWORK_TERMINAL_MCP_AUDIT=1` in the **server's launch environment** and restart it. For Desktop, merge `"COWORK_TERMINAL_MCP_AUDIT": "1"` into the server entry's `env` object. A tool request's `env` and `cwd` cannot configure or redirect the log.
+
+After each execution attempt, the server writes one local JSON line containing only the UTC completion time, random request ID, outcome (`success`, `failure` or `timeout`), exit code (`null` if unavailable), duration in milliseconds and timeout flag. Calls refused by the off switch never reach this step. The audit excludes commands, hashes, paths, environment names and values, output and error text. It sends nothing over the network.
+
+- Use a **local, unsynced home** owned by the server account, with no group or other write access. The server creates `~/.cowork-terminal-mcp.audit/` with mode `0700` and `<generation>-<first-request-id>.jsonl` files with mode `0600`. It keeps the latest two files, rotating before a line would exceed **16 KiB per file**. The highest generation number is current.
+- **Windows** leaves logging disabled because the server cannot enforce owner-only access there. An opt-in attempt on an unsupported platform, an unsafe file, a persistent lock or a write failure produces only `Warning: local audit log unavailable.` on stderr. The tool result is unchanged.
+- **Best effort only.** Timings can reveal activity. The log is not tamper-proof. Commands running as the same user can change or remove it. A crash can leave an incomplete line, an extra generation or a lock that prevents further writes. Missing records do not prove inactivity.
+
+**Disable and remove test data** by unsetting the launch variable in every registration and stopping all servers using that home. Disabling leaves existing records in place. In the verified audit directory, delete only the numbered JSONL files you recognize as your test logs. If a crash left an empty `.lock` directory, remove it only with all writers stopped. Remove the audit directory only if empty. Leave unfamiliar entries and the separate off-switch marker alone. Restart without the variable to keep logging off.
+
 ## Security
 
 This server **intentionally provides unrestricted shell access** to the host machine. It is designed for local use only, where you trust the client connecting to it.
@@ -242,7 +254,7 @@ npm run build
 npm start
 ```
 
-To verify the documented demo and switch in isolation, run `npm test` after installing dependencies. It builds the project and checks the handler with temporary home directories and a mocked `spawn`, without starting the server or running commands through it.
+To verify the documented demo, switch and audit in isolation, run `npm test` after installing dependencies. It builds the project and checks the handler with temporary homes, synthetic data, a mocked clock and a mocked `spawn`. It removes the temporary homes after testing without starting the server or running commands through it.
 
 Use watch mode during development:
 

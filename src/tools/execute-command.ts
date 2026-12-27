@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { existsSync, lstatSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { startAudit } from "../audit.js";
 
 const MAX_OUTPUT_SIZE = 1024 * 1024; // 1MB per stream
 const DISABLE_MARKER = ".cowork-terminal-mcp.disabled";
@@ -105,11 +106,17 @@ export function registerExecuteCommand(server: McpServer): void {
     async ({ command, cwd, timeout, env }) => {
       try {
         const home = checkExecutionEnabled();
-        const result = await executeCommand(command, {
-          cwd: cwd || home,
-          timeout,
-          env: env ? { ...process.env, ...env } : process.env,
-        });
+        const finishAudit = startAudit(home);
+        let result: ExecResult | undefined;
+        try {
+          result = await executeCommand(command, {
+            cwd: cwd || home,
+            timeout,
+            env: env ? { ...process.env, ...env } : process.env,
+          });
+        } finally {
+          if (finishAudit) await finishAudit(result?.exitCode ?? null, result?.timedOut ?? false);
+        }
 
         return {
           content: [
