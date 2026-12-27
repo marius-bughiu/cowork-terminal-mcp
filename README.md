@@ -4,29 +4,93 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 
-MCP server that gives Claude Cowork access to the host terminal.
+This local MCP server gives [Claude Cowork](https://www.anthropic.com/claude-cowork) and Claude Code one tool, `execute_command`.
 
-## What is this?
+## Safe first run
 
-[Claude Cowork](https://www.anthropic.com/claude-cowork) runs inside a sandboxed Linux VM on your machine, so it cannot directly execute commands on the host. This MCP server runs on the **host** and exposes a single `execute_command` tool over stdio, bridging that gap.
+**This grants unrestricted host shell access.** Bash runs outside Cowork's sandbox. Commands inherit the server account's file, environment and network access. They can read secrets or delete files outside the project.
 
-(It also works with Claude Code CLI if you want the same host-terminal escape hatch there.)
+- The **client** controls prompts and saved approvals. Use a trusted client that asks every time. Never grant blanket approval.
+- The **server** has no approval prompt. Its [local off switch](#local-off-switch) blocks new commands when a marker exists or cannot be checked. Running commands continue.
 
-To block new commands, use the [local off switch](#local-off-switch).
+Neither project scope nor `cwd` limits host access. Use a disposable, non-admin account with no secrets or sensitive files, an empty project and one session. Skip setup if a narrower tool suffices.
+
+### Start with execution disabled
+
+The switch is [unreleased](CHANGELOG.md). Older packages ignore it. Use a reviewed [source checkout](https://github.com/marius-bughiu/cowork-terminal-mcp) containing the switch. With Node.js, npm and [Bash](#requirements) installed, build from the repository root.
+
+```bash
+npm ci --ignore-scripts
+npm run build
+```
+
+**Before connecting**, check the server account's home for `.cowork-terminal-mcp.disabled`. Stop if it already exists or you cannot verify the build or home. [Create and verify the marker](#local-off-switch) locally. Leave it in place.
+
+### Connect one client
+
+Substitute the absolute path to your built `dist/index.js`. On Windows use forward slashes as in `C:/path/to/dist/index.js`.
+
+**Cowork on macOS or Windows** — Merge only `cowork-terminal` into the [Desktop config](#for-claude-cowork). Preserve existing entries. Fully quit and restart Desktop, then open a fresh Cowork session.
+
+```json
+{
+  "mcpServers": {
+    "cowork-terminal": {
+      "command": "node",
+      "args": [
+        "/path/to/dist/index.js"
+      ]
+    }
+  }
+}
+```
+
+**Claude Code** — Register only for yourself in the empty project. Start a fresh session there and check `/mcp`.
+
+```bash
+claude mcp add --scope local cowork-terminal -- node "/path/to/dist/index.js"
+```
+
+### Verify the demo
+
+**If no prompt appears, arguments are hidden or a check fails**, stop the session immediately, set or keep the marker and [remove access](#remove-the-server-completely). A call may already have run. Check saved approvals, the build and home before reconnecting.
+
+Find `cowork-terminal` in the client's tool list. Request one call to its `execute_command` with exactly these arguments. This Bash builtin prints a fixed message without file changes, network use or personal data.
+
+```json
+{
+  "command": "printf 'MCP-OK'"
+}
+```
+
+1. **Decline first.** Check the server, tool and full arguments at every prompt. Reject this call. Expect no server result. Always reject automatic retries, changes, extra arguments or substitutes like built-in Bash.
+2. **Check the switch.** Request the identical call again and approve once. Expect **Execution disabled** with the tool still listed. Stop on **Execution blocked** (marker check failed) or any other result.
+3. **Run once.** Only after both checks pass, [remove your marker locally](#local-off-switch). Request the same call and approve it once. Compare the actual tool result, including exit code `0`, with this JSON.
+
+```json
+{
+  "stdout": "MCP-OK",
+  "stderr": "",
+  "exitCode": 0,
+  "timedOut": false
+}
+```
+
+**Finish** by restoring the marker and [removing access](#remove-the-server-completely). Confirm `execute_command` is unavailable without trying another call.
 
 ## Installation
 
-This server runs on the **host machine**. Pick the instructions that match how you use Claude.
+The package examples below are alternatives to the [first-run build](#start-with-execution-disabled). Do not register both. `npx -y` can download and run the package without an install prompt. Verify the package includes the switch before relying on it.
 
 ### For Claude Cowork
 
-Claude Cowork reads MCP servers from the **Claude Desktop** config and passes them through into its sandboxed VM. Edit (or create) Claude Desktop's config file:
+Open Claude Desktop's `claude_desktop_config.json` for your installation. Use Settings → Developer → Edit Config where available.
 
 - **Windows (Microsoft Store install):** `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json`
 - **Windows (standard install):** `%APPDATA%\Claude\claude_desktop_config.json`
 - **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
 
-Add the server:
+For the npm package, add the server under `mcpServers`, preserving other entries.
 
 ```json
 {
@@ -117,7 +181,7 @@ Do NOT embed `\n` inside double-quoted bash strings hoping the shell will interp
 
 ## Local off switch
 
-Use a terminal on the **host**, as the account running this server. Create an empty file named `.cowork-terminal-mcp.disabled` in that account's home directory. The switch applies to both Claude Desktop (Cowork) and Claude Code.
+Use a terminal on the **host**, as the account running this server. Create an empty file named `.cowork-terminal-mcp.disabled` in that account's home directory. The switch affects all compatible servers sharing this home, including Claude Desktop (Cowork) and Claude Code.
 
 **Disable and verify on macOS or Linux**
 
@@ -148,12 +212,16 @@ The next call can run once the server confirms the marker is absent. **Running c
 
 ### Remove the server completely
 
-Leave the marker in place while removing all registrations. Use the name you registered if it differs from `cowork-terminal`.
+Leave the marker in place while removing all registrations. End active sessions and revoke any saved approvals for this tool. Use the name you registered if it differs from `cowork-terminal`.
 
-- **[Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers)** — Open Settings → Developer → Edit Config. Remove only the `cowork-terminal` entry under `mcpServers` in `claude_desktop_config.json`. Save valid JSON, fully quit and restart Desktop, then confirm the server is absent from the Developer list.
+- **[Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers)** — Open the [Desktop config](#for-claude-cowork). Remove only the `cowork-terminal` entry under `mcpServers`. Save valid JSON, fully quit and restart Desktop, then check the [local MCP servers list](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers) and open a fresh Cowork session.
 - **[Claude Code](https://code.claude.com/docs/en/mcp)** — In the project where you added it, run `claude mcp remove cowork-terminal --scope local`. For other registrations, use the matching `--scope user` or `--scope project`. Start a fresh session in each affected project and check that `/mcp` no longer lists the server.
 
-Stop any copies you started manually. If you installed globally, run `npm uninstall -g cowork-terminal-mcp`. The `npx` setup needs no global uninstall. You can leave the marker in place to keep future installs disabled.
+Stop any copies you started manually. If you installed globally, run `npm uninstall -g cowork-terminal-mcp`. The `npx` setup needs no global uninstall.
+
+**Verify removal in each fresh session.** Inspect the client's server and tool lists without issuing a command. Both `cowork-terminal` and its `execute_command` must be absent. A disabled or disconnected listing still counts as registered. If either remains, keep the marker, check for duplicate names, clients or scopes and repeat removal. Other shell tools are independent.
+
+Once verified, discard only the disposable checkout you created for this exercise. Leave the marker to block future compatible installs or remove only the marker you created.
 
 ## Security
 
@@ -174,7 +242,7 @@ npm run build
 npm start
 ```
 
-To verify the switch in isolation, run `npm test` after installing dependencies. It builds the project and checks the handler with temporary home directories and a mocked `spawn`, without starting the server or running commands through it.
+To verify the documented demo and switch in isolation, run `npm test` after installing dependencies. It builds the project and checks the handler with temporary home directories and a mocked `spawn`, without starting the server or running commands through it.
 
 Use watch mode during development:
 

@@ -8,14 +8,16 @@ import os from "node:os";
 import path from "node:path";
 import { after, mock, test } from "node:test";
 import { setImmediate } from "node:timers";
+import { URL } from "node:url";
 import { registerExecuteCommand } from "../dist/tools/execute-command.js";
 
+const demoMessage = "MCP-OK";
 const spawn = mock.method(childProcess, "spawn", () => {
   const child = new EventEmitter();
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   setImmediate(() => {
-    child.stdout.emit("data", Buffer.from("synthetic output"));
+    child.stdout.emit("data", Buffer.from(demoMessage));
     child.emit("close", 0);
   });
   return child;
@@ -55,13 +57,35 @@ function assertRefused(result, reason = "Execution disabled") {
   assert.match(result.content[0].text, /re-enable.*locally/i);
 }
 
+test("the README demo respects the marker and returns the documented result", async (t) => {
+  const readme = fs.readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const demo = readme.match(/^### Verify the demo\r?\n[\s\S]*?(?=^#)/m);
+  assert.ok(demo, "Missing first-run demo in README.md");
+  const examples = Array.from(demo[0].matchAll(/^```json\r?\n([\s\S]*?)^```/gm), (match) =>
+    JSON.parse(match[1]),
+  );
+  assert.equal(examples.length, 2, "Expected one demo request and one result");
+  const [request, expected] = examples;
+  assert.deepEqual(request, { command: `printf '${demoMessage}'` });
+
+  const { marker, run } = fixture(t);
+  fs.writeFileSync(marker, "");
+  assertRefused(await run(request));
+  fs.unlinkSync(marker);
+  const result = await run(request);
+  assert.equal(spawn.mock.callCount(), 1);
+  assert.deepEqual(spawn.mock.calls[0].arguments[1], ["-c", request.command]);
+  assert.ok(!result.isError);
+  assert.deepEqual(JSON.parse(result.content[0].text), expected);
+});
+
 test("the same handler observes creation and removal on the next call", async (t) => {
   const { home, marker, run } = fixture(t);
   const result = await run();
   assert.equal(spawn.mock.callCount(), 1);
   assert.equal(spawn.mock.calls[0].arguments[2].cwd, home);
   assert.deepEqual(JSON.parse(result.content[0].text), {
-    stdout: "synthetic output",
+    stdout: demoMessage,
     stderr: "",
     exitCode: 0,
     timedOut: false,
