@@ -12,6 +12,8 @@ MCP server that gives Claude Cowork access to the host terminal.
 
 (It also works with Claude Code CLI if you want the same host-terminal escape hatch there.)
 
+To block new commands, use the [local off switch](#local-off-switch).
+
 ## Installation
 
 This server runs on the **host machine**. Pick the instructions that match how you use Claude.
@@ -113,6 +115,46 @@ Use a bash heredoc. The `\n` characters in the JSON `command` string are decoded
 
 Do NOT embed `\n` inside double-quoted bash strings hoping the shell will interpret them — it won't. Use heredocs for any multi-line argument.
 
+## Local off switch
+
+Use a terminal on the **host**, as the account running this server. Create an empty file named `.cowork-terminal-mcp.disabled` in that account's home directory. The switch applies to both Claude Desktop (Cowork) and Claude Code.
+
+**Disable and verify on macOS or Linux**
+
+```bash
+touch "$HOME/.cowork-terminal-mcp.disabled"
+ls -ld "$HOME/.cowork-terminal-mcp.disabled"
+```
+
+**Disable and verify on Windows (PowerShell)**
+
+```powershell
+New-Item -ItemType File -Path "$env:USERPROFILE\.cowork-terminal-mcp.disabled"
+Get-Item -Force -LiteralPath "$env:USERPROFILE\.cowork-terminal-mcp.disabled"
+```
+
+**What you can verify**
+
+- The listing confirms the marker exists at the expected path. Verify that the running server uses this home directory and a build that includes the switch. Older builds ignore the file.
+- The tool stays listed. On the next call, **Execution disabled** means the server found the marker. **Execution blocked** means it could not check the marker. Both errors occur before Bash starts. No restart or test command is needed.
+- The server checks its own home on every call, regardless of the requested `cwd` or `env`. Any entry at that path counts, including a directory or broken link. The server never reads the contents.
+
+**Re-enable locally** by removing the file you created. If the check failed, restore the server's access to its home directory first.
+
+- macOS or Linux — `rm "$HOME/.cowork-terminal-mcp.disabled"`
+- Windows (PowerShell) — `Remove-Item -LiteralPath "$env:USERPROFILE\.cowork-terminal-mcp.disabled"`
+
+The next call can run once the server confirms the marker is absent. **Running commands continue.** An approved command could still change the marker. The switch provides no sandbox and leaves other tools unaffected.
+
+### Remove the server completely
+
+Leave the marker in place while removing all registrations. Use the name you registered if it differs from `cowork-terminal`.
+
+- **[Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers)** — Open Settings → Developer → Edit Config. Remove only the `cowork-terminal` entry under `mcpServers` in `claude_desktop_config.json`. Save valid JSON, fully quit and restart Desktop, then confirm the server is absent from the Developer list.
+- **[Claude Code](https://code.claude.com/docs/en/mcp)** — In the project where you added it, run `claude mcp remove cowork-terminal --scope local`. For other registrations, use the matching `--scope user` or `--scope project`. Start a fresh session in each affected project and check that `/mcp` no longer lists the server.
+
+Stop any copies you started manually. If you installed globally, run `npm uninstall -g cowork-terminal-mcp`. The `npx` setup needs no global uninstall. You can leave the marker in place to keep future installs disabled.
+
 ## Security
 
 This server **intentionally provides unrestricted shell access** to the host machine. It is designed for local use only, where you trust the client connecting to it.
@@ -131,6 +173,8 @@ npm install
 npm run build
 npm start
 ```
+
+To verify the switch in isolation, run `npm test` after installing dependencies. It builds the project and checks the handler with temporary home directories and a mocked `spawn`, without starting the server or running commands through it.
 
 Use watch mode during development:
 

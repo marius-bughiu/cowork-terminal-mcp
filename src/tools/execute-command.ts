@@ -1,11 +1,33 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const MAX_OUTPUT_SIZE = 1024 * 1024; // 1MB per stream
+const DISABLE_MARKER = ".cowork-terminal-mcp.disabled";
+
+function checkExecutionEnabled(): string {
+  try {
+    const home = os.homedir();
+    // A missing home would also make the marker look absent.
+    if (!path.isAbsolute(home) || !statSync(home).isDirectory()) {
+      throw new Error("Invalid server home directory");
+    }
+    // Count any entry, including a dangling symlink. Only absence permits execution.
+    if (!lstatSync(path.join(home, DISABLE_MARKER), { throwIfNoEntry: false })) {
+      return home;
+    }
+  } catch {
+    throw new Error(
+      `Execution blocked: cannot check ${DISABLE_MARKER} in the server user's home directory. To re-enable, restore access locally and remove the marker if present.`,
+    );
+  }
+  throw new Error(
+    `Execution disabled. To re-enable, remove ${DISABLE_MARKER} locally from the server user's home directory.`,
+  );
+}
 
 function resolveBashPath(): string {
   if (process.platform !== "win32") {
@@ -81,11 +103,10 @@ export function registerExecuteCommand(server: McpServer): void {
       env: z.record(z.string()).optional().describe("Additional environment variables to set"),
     },
     async ({ command, cwd, timeout, env }) => {
-      const workingDir = cwd || os.homedir();
-
       try {
+        const home = checkExecutionEnabled();
         const result = await executeCommand(command, {
-          cwd: workingDir,
+          cwd: cwd || home,
           timeout,
           env: env ? { ...process.env, ...env } : process.env,
         });
